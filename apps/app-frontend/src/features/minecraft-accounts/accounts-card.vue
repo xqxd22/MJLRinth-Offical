@@ -9,6 +9,10 @@
 			<SpinnerIcon v-else class="animate-spin" />
 			{{ formatMessage(messages.signInToMinecraft) }}
 		</Button>
+		<Button @click="offlineModal?.show()">
+			<PlusIcon />
+			{{ formatMessage(messages.addOfflineAccount) }}
+		</Button>
 	</div>
 	<TeleportOverflowMenu
 		v-else
@@ -41,6 +45,7 @@
 			<span class="truncate">{{ account.profile.name }}</span>
 		</template>
 	</TeleportOverflowMenu>
+	<OfflineAccountModal ref="offlineModal" @added="onOfflineAdded" />
 </template>
 
 <script setup lang="ts">
@@ -58,6 +63,7 @@ import {
 import type { Ref } from 'vue'
 import { computed, onUnmounted, ref } from 'vue'
 
+import OfflineAccountModal from '@/features/minecraft-accounts/offline-account-modal.vue'
 import { useAppEvent } from '@/composables/use-app-event'
 import { handleSevereError } from '@/composables/use-error.js'
 import {
@@ -83,12 +89,14 @@ type MinecraftCredential = {
 		id: string
 		name: string
 	}
+	is_offline?: boolean
 }
 
 const STEVE_HEAD = 'https://launcher-files.modrinth.com/assets/steve_head.png'
 
 const accounts: Ref<MinecraftCredential[]> = ref([])
 const open = ref(false)
+const offlineModal = ref<InstanceType<typeof OfflineAccountModal> | null>(null)
 
 const loginDisabled = ref(false)
 const defaultUser = ref<string | undefined>()
@@ -120,6 +128,11 @@ async function refreshAccounts() {
 /** Fetching skins can wait on Mojang for a long time when offline, so the card never blocks on it. */
 async function refreshEquippedSkin() {
 	const request = ++skinRequest
+	if (selectedAccount.value?.is_offline) {
+		equippedSkin.value = null
+		void updateHeadUrl(null)
+		return
+	}
 	try {
 		const skins = await get_available_skins()
 		if (request !== skinRequest) return
@@ -213,6 +226,12 @@ const menuOptions = computed<ButtonMenuOption[]>(() => [
 		disabled: loginDisabled.value,
 		action: () => void login(),
 	},
+	{
+		id: 'add-offline-account',
+		label: formatMessage(messages.addOfflineAccount),
+		icon: PlusIcon,
+		action: () => offlineModal.value?.show(),
+	},
 ])
 
 function getAccountAvatarUrl(account: MinecraftCredential) {
@@ -233,6 +252,10 @@ async function setAccount(account: MinecraftCredential) {
 	await set_default_user(account.profile.id).catch(handleError)
 	await refreshValues()
 	emit('change')
+}
+
+async function onOfflineAdded(account: MinecraftCredential) {
+	await setAccount(account)
 }
 
 async function login() {
@@ -282,6 +305,10 @@ const messages = defineMessages({
 	minecraftAccount: {
 		id: 'minecraft-account.label',
 		defaultMessage: 'Minecraft account',
+	},
+	addOfflineAccount: {
+		id: 'minecraft-account.add-offline-account',
+		defaultMessage: 'Add offline account',
 	},
 	signInToMinecraft: {
 		id: 'minecraft-account.sign-in',

@@ -12,6 +12,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
         .invoke_handler(tauri::generate_handler![
             check_reachable,
             login,
+            add_offline_account,
             remove_user,
             get_default_user,
             set_default_user,
@@ -110,7 +111,7 @@ async fn sign_in<R: Runtime>(
                 .context("error parsing auth redirect URL")?,
         ),
     )
-    .title("Sign into Modrinth")
+    .title("Sign in to Microsoft")
     .always_on_top(true)
     .min_inner_size(500.0, 500.0)
     .inner_size(1000.0, 700.0)
@@ -157,6 +158,12 @@ async fn sign_in<R: Runtime>(
 
     window.close()?;
     Ok(SignInOutcome::TimedOut)
+}
+
+/// Adds an offline account (works on offline-mode servers only).
+#[tauri::command]
+pub async fn add_offline_account(username: String) -> Result<Credentials> {
+    Ok(minecraft_auth::add_offline_account(&username).await?)
 }
 
 #[tauri::command]

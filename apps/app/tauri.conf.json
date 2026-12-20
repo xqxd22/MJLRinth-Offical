@@ -9,7 +9,7 @@
 	"bundle": {
 		"active": true,
 		"category": "Game",
-		"copyright": "",
+		"copyright": "Copyright (C) 2026 MJL. Based on the Modrinth App, Copyright (C) Rinth, Inc. Licensed under GPL-3.0-only.",
 		"targets": "all",
 		"externalBin": [],
 		"icon": ["icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
@@ -19,7 +19,7 @@
 				"installerHooks": "./nsis/hooks.nsi"
 			}
 		},
-		"longDescription": "",
+		"longDescription": "MJLRinth is an unofficial fork of the Modrinth App with offline account support.",
 		"macOS": {
 			"minimumSystemVersion": "10.15",
 			"entitlements": "App.entitlements",
@@ -43,7 +43,7 @@
 				}
 			}
 		},
-		"shortDescription": "",
+		"shortDescription": "MJLRinth Minecraft launcher",
 		"linux": {
 			"deb": {
 				"depends": []
@@ -56,10 +56,10 @@
 			}
 		]
 	},
-	"productName": "Modrinth App",
+	"productName": "MJLRinth",
 	"version": "../app-frontend/package.json",
-	"mainBinaryName": "Modrinth App",
-	"identifier": "ModrinthApp",
+	"mainBinaryName": "MJLRinth",
+	"identifier": "com.mjlrinth.app",
 	"plugins": {
 		"deep-link": {
 			"desktop": {
@@ -78,7 +78,7 @@
 				"fullscreen": false,
 				"height": 800,
 				"resizable": true,
-				"title": "Modrinth App",
+				"title": "MJLRinth",
 				"label": "main",
 				"width": 1280,
 				"minHeight": 700,

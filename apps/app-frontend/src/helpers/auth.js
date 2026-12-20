@@ -64,3 +64,13 @@ export async function remove_user(user) {
 export async function users() {
 	return await invoke('plugin:auth|get_users')
 }
+
+/**
+ * Adds an offline account (username only, no Microsoft login) and returns its
+ * credentials. Offline accounts only work on offline-mode servers.
+ * @param {string} username
+ * @returns {Promise<Credential>}
+ */
+export async function add_offline_account(username) {
+	return await invoke('plugin:auth|add_offline_account', { username })
+}

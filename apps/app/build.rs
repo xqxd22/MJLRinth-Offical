@@ -16,6 +16,7 @@ fn main() {
                         "login",
                         "remove_user",
                         "get_default_user",
+                        "add_offline_account",
                         "set_default_user",
                         "get_users",
                     ])

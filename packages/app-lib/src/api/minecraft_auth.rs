@@ -51,6 +51,15 @@ pub async fn finish_login(
     Ok(credentials)
 }
 
+/// Adds an offline account (username only, no Microsoft login) and makes it the
+/// active account. Offline accounts only work on offline-mode servers.
+#[tracing::instrument]
+pub async fn add_offline_account(username: &str) -> crate::Result<Credentials> {
+    let state = State::get().await?;
+
+    crate::state::login_offline(username, &state.pool).await
+}
+
 #[tracing::instrument]
 pub async fn get_default_user() -> crate::Result<Option<uuid::Uuid>> {
     let state = State::get().await?;

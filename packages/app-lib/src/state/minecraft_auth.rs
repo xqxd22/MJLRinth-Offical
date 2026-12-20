@@ -361,6 +361,16 @@ pub async fn login_finish(
     Ok(credentials)
 }
 
+/// Adds an offline account and makes it the active one.
+pub async fn login_offline(
+    username: &str,
+    exec: impl sqlx::Executor<'_, Database = sqlx::Sqlite> + Copy,
+) -> crate::Result<Credentials> {
+    let credentials = Credentials::new_offline(username, true)?;
+    credentials.upsert(exec).await?;
+    Ok(credentials)
+}
+
 #[derive(Deserialize, Debug)]
 pub struct Credentials {
     /// The offline profile of the user these credentials are for.
@@ -456,14 +466,52 @@ fn needs_refresh(expires: DateTime<Utc>) -> bool {
     expires <= Utc::now() + Duration::minutes(5)
 }
 
+/// Marker stored in `refresh_token` for offline accounts. Offline accounts have
+/// no Microsoft session, so there is nothing to refresh.
+const OFFLINE_REFRESH_TOKEN: &str = "mjlrinth-offline-account";
+/// Dummy access token handed to the game for offline accounts. Only servers
+/// running with `online-mode=false` will accept a player using it.
+const OFFLINE_ACCESS_TOKEN: &str = "0";
+
 impl Credentials {
+    /// Builds credentials for an offline account. These only work on servers in
+    /// offline mode (and in singleplayer/LAN) and never talk to Microsoft or
+    /// Mojang.
+    pub fn new_offline(username: &str, active: bool) -> crate::Result<Self> {
+        if !crate::util::offline_uuid::is_valid_offline_username(username) {
+            return Err(ErrorKind::InputError(
+                "Offline usernames must be 3-16 characters long and only contain letters, numbers and underscores"
+                    .to_owned(),
+            )
+            .into());
+        }
+
+        Ok(Self {
+            offline_profile: MinecraftProfile {
+                id: crate::util::offline_uuid::offline_player_uuid(username),
+                name: username.to_owned(),
+                ..MinecraftProfile::default()
+            },
+            access_token: OFFLINE_ACCESS_TOKEN.to_owned(),
+            refresh_token: OFFLINE_REFRESH_TOKEN.to_owned(),
+            expires: Utc::now() + Duration::days(36500),
+            active,
+        })
+    }
+
+    /// Whether these are offline credentials (no Microsoft account behind them).
+    #[must_use]
+    pub fn is_offline(&self) -> bool {
+        self.refresh_token == OFFLINE_REFRESH_TOKEN
+    }
+
     /// Refreshes the authentication tokens for this user if they are expired, or
     /// very close to expiration.
     async fn refresh(
         &mut self,
         exec: impl sqlx::Executor<'_, Database = sqlx::Sqlite> + Copy,
     ) -> crate::Result<()> {
-        if !needs_refresh(self.expires) {
+        if self.is_offline() || !needs_refresh(self.expires) {
             return Ok(());
         }
 
@@ -590,6 +638,10 @@ impl Credentials {
         &self,
         cache_intent: OnlineProfileCacheIntent,
     ) -> Option<Arc<MinecraftProfile>> {
+        if self.is_offline() {
+            return None;
+        }
+
         let max_age = cache_intent.max_age();
         let stale_profile = {
             let mut profile_cache = PROFILE_CACHE.lock().await;
@@ -916,12 +968,13 @@ impl Serialize for Credentials {
                 ),
         };
 
-        let mut ser = serializer.serialize_struct("Credentials", 5)?;
+        let mut ser = serializer.serialize_struct("Credentials", 6)?;
         ser.serialize_field("profile", &*profile)?;
         ser.serialize_field("access_token", &self.access_token)?;
         ser.serialize_field("refresh_token", &self.refresh_token)?;
         ser.serialize_field("expires", &self.expires)?;
         ser.serialize_field("active", &self.active)?;
+        ser.serialize_field("is_offline", &self.is_offline())?;
         ser.end()
     }
 }
@@ -1057,7 +1110,7 @@ const MICROSOFT_CLIENT_ID: &str = "00000000402b5328";
 const AUTH_REPLY_URL: &str = "https://login.live.com/oauth20_desktop.srf";
 const REQUESTED_SCOPE: &str = "service::user.auth.xboxlive.com::MBI_SSL";
 pub const MINECRAFT_SERVICES_USER_AGENT: &str =
-    "Modrinth App (support@modrinth.com; https://modrinth.com/app)";
+    "MJLRinth (unofficial fork of the Modrinth App)";
 
 pub struct RequestWithDate<T> {
     pub date: DateTime<Utc>,
